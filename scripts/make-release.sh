@@ -28,7 +28,17 @@ hdiutil create -volname "Bridgy $VERSION" -srcfolder "$STAGE" -format UDZO -ov "
 codesign --force --timestamp --sign "$BRIDGY_SIGN_IDENTITY" "$DMG"
 
 if [ -n "${BRIDGY_NOTARY_KEY:-}" ]; then
-    AUTH=(--key "$BRIDGY_NOTARY_KEY" --key-id "${BRIDGY_NOTARY_KEY_ID:?}" --issuer "${BRIDGY_NOTARY_ISSUER:?}")
+    # Pasted secrets often carry stray spaces or newlines.
+    KEY_ID="$(printf '%s' "${BRIDGY_NOTARY_KEY_ID:-}" | tr -d '[:space:]')"
+    ISSUER="$(printf '%s' "${BRIDGY_NOTARY_ISSUER:-}" | tr -d '[:space:]')"
+    [[ "$KEY_ID" =~ ^[A-Z0-9]{10}$ ]] || { echo "BRIDGY_NOTARY_KEY_ID is not a 10-character key ID" >&2; exit 1; }
+    AUTH=(--key "$BRIDGY_NOTARY_KEY" --key-id "$KEY_ID")
+    # Team keys need the issuer ID; individual keys have none.
+    if [ -n "$ISSUER" ]; then
+        [[ "$ISSUER" =~ ^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$ ]] \
+            || { echo "BRIDGY_NOTARY_ISSUER is not a UUID (Issuer ID looks like 69a6de70-...-...)" >&2; exit 1; }
+        AUTH+=(--issuer "$ISSUER")
+    fi
 else
     AUTH=(--keychain-profile "$PROFILE")
 fi
