@@ -1,0 +1,7 @@
+.build/
+build/
+*.dylib
+*.dmg
+*.msi
+.superpowers/
+.DS_Store
