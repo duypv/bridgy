@@ -31,12 +31,25 @@ if [ -n "${BRIDGY_NOTARY_KEY:-}" ]; then
     # Pasted secrets often carry stray spaces or newlines.
     KEY_ID="$(printf '%s' "${BRIDGY_NOTARY_KEY_ID:-}" | tr -d '[:space:]')"
     ISSUER="$(printf '%s' "${BRIDGY_NOTARY_ISSUER:-}" | tr -d '[:space:]')"
-    [[ "$KEY_ID" =~ ^[A-Z0-9]{10}$ ]] || { echo "BRIDGY_NOTARY_KEY_ID is not a 10-character key ID" >&2; exit 1; }
+    UUID_RE='^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$'
+    # Describes a value without revealing it, for when a secret was pasted into the wrong field.
+    describe() { local v="$1" kind="other"
+        [[ "$v" =~ $UUID_RE ]] && kind="UUID"
+        [[ "$v" =~ ^[A-Za-z0-9]+$ ]] && kind="letters/digits"
+        [[ "$v" == *AuthKey* || "$v" == *BEGIN* ]] && kind="file name or key contents"
+        echo "length ${#v}, $kind"; }
+    # The two IDs swapped: the key ID is never a UUID, the issuer ID always is.
+    if [[ "$KEY_ID" =~ $UUID_RE && -n "$ISSUER" && ! "$ISSUER" =~ $UUID_RE ]]; then
+        echo "warning: NOTARY_KEY_ID and NOTARY_ISSUER_ID look swapped; using them the other way round" >&2
+        TMP="$KEY_ID"; KEY_ID="$ISSUER"; ISSUER="$TMP"
+    fi
+    [[ "$KEY_ID" =~ ^[A-Za-z0-9]{8,16}$ ]] || {
+        echo "BRIDGY_NOTARY_KEY_ID should be the 10-character Key ID; got $(describe "$KEY_ID")" >&2; exit 1; }
     AUTH=(--key "$BRIDGY_NOTARY_KEY" --key-id "$KEY_ID")
     # Team keys need the issuer ID; individual keys have none.
     if [ -n "$ISSUER" ]; then
-        [[ "$ISSUER" =~ ^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$ ]] \
-            || { echo "BRIDGY_NOTARY_ISSUER is not a UUID (Issuer ID looks like 69a6de70-...-...)" >&2; exit 1; }
+        [[ "$ISSUER" =~ $UUID_RE ]] || {
+            echo "BRIDGY_NOTARY_ISSUER should be the Issuer ID (a UUID); got $(describe "$ISSUER")" >&2; exit 1; }
         AUTH+=(--issuer "$ISSUER")
     fi
 else
