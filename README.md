@@ -82,7 +82,21 @@ Mỗi lần phát hành (tăng `CFBundleShortVersionString`/`CFBundleVersion` tr
 BRIDGY_SIGN_IDENTITY="<SHA-1 của Developer ID Application>" scripts/make-release.sh
 ```
 
-Kết quả: `build/Bridgy-<phiên bản>.dmg`. Entitlement `disable-library-validation` (`scripts/Bridgy.entitlements`) là bắt buộc vì driver Viettel chỉ ký ad-hoc; Bridgy kiểm tra SHA-256 của driver trước khi nạp.
+Kết quả: `build/Bridgy-<phiên bản>.dmg`.
+
+### Phát hành bằng GitHub Actions
+
+Đẩy một tag dạng `v0.2.0` thì workflow `Release` build, ký, notarize và đăng `Bridgy-0.2.0.dmg` kèm mã SHA-256 lên GitHub Releases. Workflow đọc các secret sau trong environment `release`:
+
+| Secret | Nội dung |
+|---|---|
+| `DEVELOPER_ID_P12_BASE64` | Chứng chỉ Developer ID Application kèm khoá riêng (.p12), mã hoá base64 |
+| `DEVELOPER_ID_P12_PASSWORD` | Mật khẩu của tệp .p12 |
+| `NOTARY_KEY_P8_BASE64` | Khoá App Store Connect API (.p8), mã hoá base64 |
+| `NOTARY_KEY_ID` | Key ID của khoá đó |
+| `NOTARY_ISSUER_ID` | Issuer ID |
+
+Workflow `CI` chạy test và build (ký ad-hoc) cho mỗi lần đẩy lên `main` và mỗi pull request; nó không dùng secret nào. Entitlement `disable-library-validation` (`scripts/Bridgy.entitlements`) là bắt buộc vì driver Viettel chỉ ký ad-hoc; Bridgy kiểm tra SHA-256 của driver trước khi nạp.
 
 ## Giấy phép
 

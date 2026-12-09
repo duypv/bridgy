@@ -1,9 +1,11 @@
 #!/bin/bash
 # Builds, signs with Developer ID, notarizes and staples build/Bridgy-<version>.dmg.
 #
-# One-time setup: store notary credentials in the keychain under the profile name below:
-#   xcrun notarytool store-credentials bridgy-notary --apple-id <Apple ID> --team-id <Team ID>
-# (asks for an app-specific password from appleid.apple.com)
+# Notary credentials, either:
+#   - an App Store Connect API key: BRIDGY_NOTARY_KEY (path to the .p8 file),
+#     BRIDGY_NOTARY_KEY_ID and BRIDGY_NOTARY_ISSUER (used by the GitHub workflow), or
+#   - a keychain profile (default name bridgy-notary), stored once with
+#     xcrun notarytool store-credentials bridgy-notary --apple-id <Apple ID> --team-id <Team ID>
 #
 # Usage: BRIDGY_SIGN_IDENTITY="<SHA-1 or name of Developer ID Application>" scripts/make-release.sh
 set -euo pipefail
@@ -25,7 +27,12 @@ rm -f "$DMG"
 hdiutil create -volname "Bridgy $VERSION" -srcfolder "$STAGE" -format UDZO -ov "$DMG" >/dev/null
 codesign --force --timestamp --sign "$BRIDGY_SIGN_IDENTITY" "$DMG"
 
-xcrun notarytool submit "$DMG" --keychain-profile "$PROFILE" --wait
+if [ -n "${BRIDGY_NOTARY_KEY:-}" ]; then
+    AUTH=(--key "$BRIDGY_NOTARY_KEY" --key-id "${BRIDGY_NOTARY_KEY_ID:?}" --issuer "${BRIDGY_NOTARY_ISSUER:?}")
+else
+    AUTH=(--keychain-profile "$PROFILE")
+fi
+xcrun notarytool submit "$DMG" "${AUTH[@]}" --wait
 xcrun stapler staple "$DMG"
 spctl --assess --type open --context context:primary-signature -v "$DMG"
 echo "$DMG"
